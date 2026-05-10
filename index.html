@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>AERO — 3D Cover Flow Gallery</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    :root {
+      --bg: #050508;
+      --surface: rgba(255,255,255,0.04);
+      --border: rgba(255,255,255,0.08);
+      --text: #f5f5f7;
+      --text2: #86868b;
+      --accent: #ff375f;
+      --shadow: rgba(0,0,0,0.7);
+    }
+    .light {
+      --bg: #f5f5f7;
+      --surface: rgba(0,0,0,0.04);
+      --border: rgba(0,0,0,0.08);
+      --text: #1d1d1f;
+      --text2: #86868b;
+      --shadow: rgba(0,0,0,0.15);
+    }
+    html, body {
+      height: 100%;
+      font-family: 'Bebas Neue', 'Impact', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      transition: background 0.4s;
+    }
+
+    /* Header */
+    .header {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 20px 30px;
+      display: flex; justify-content: space-between; align-items: center;
+      backdrop-filter: blur(20px);
+      background: rgba(0,0,0,0.2);
+    }
+    .light .header { background: rgba(255,255,255,0.5); }
+    .brand { font-size: 2.2rem; letter-spacing: 2px; }
+    .controls { display: flex; gap: 12px; align-items: center; }
+    .btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 20px; border-radius: 24px; cursor: pointer; font-family: inherit;
+      font-size: 1rem; letter-spacing: 1px; transition: all 0.2s; backdrop-filter: blur(10px);
+    }
+    .btn:hover { background: var(--accent); border-color: var(--accent); }
+    .btn svg { width: 20px; height: 20px; vertical-align: middle; }
+
+    /* Upload */
+    input[type="file"] { display: none; }
+
+    /* Scene */
+    .scene {
+      position: fixed; inset: 0;
+      perspective: 1200px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .track {
+      position: relative;
+      width: 320px; height: 480px;
+      transform-style: preserve-3d;
+      transition: transform 0.1s linear;
+    }
+
+    /* Card */
+    .card {
+      position: absolute;
+      width: 320px; height: 480px;
+      left: 0; top: 0;
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 30px 60px var(--shadow);
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      transition: transform 0.1s linear, opacity 0.2s;
+      cursor: grab;
+    }
+    .card:active { cursor: grabbing; }
+    .card img {
+      width: 100%; height: 380px; object-fit: cover; display: block; pointer-events: none;
+    }
+    .card-info {
+      padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .card-title { font-size: 1.6rem; letter-spacing: 1px; }
+    .card-actions { display: flex; gap: 12px; }
+    .card-actions button {
+      background: none; border: none; color: var(--text); font-size: 1.4rem;
+      cursor: pointer; transition: transform 0.2s;
+    }
+    .card-actions button:hover { transform: scale(1.2); }
+    .card-actions .liked { color: var(--accent); }
+
+    /* Empty state */
+    .empty {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; color: var(--text2); font-size: 1.2rem;
+    }
+    .empty .upload-big {
+      padding: 20px 40px; font-size: 1.3rem; background: var(--accent); color: #fff;
+      border: none; border-radius: 30px; cursor: pointer; font-family: inherit;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 100px; left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: var(--surface); border: 1px solid var(--border); padding: 14px 28px;
+      border-radius: 20px; color: var(--text); font-size: 1rem; z-index: 200;
+      transition: transform 0.3s; backdrop-filter: blur(20px);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Fav drawer */
+    .drawer {
+      position: fixed; top: 0; right: -360px; bottom: 0; width: 340px; z-index: 150;
+      background: var(--bg); border-left: 1px solid var(--border); padding: 100px 20px 20px;
+      transition: right 0.3s; overflow-y: auto;
+    }
+    .drawer.open { right: 0; }
+    .drawer h2 { font-size: 1.8rem; margin-bottom: 20px; }
+    .drawer-item { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; margin-bottom: 8px; }
+    .drawer-item:hover { background: var(--surface); }
+    .drawer-item img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; }
+    .drawer-item span { font-size: 1.1rem; }
+    .overlay {
+      position: fixed; inset: 0; z-index: 140; background: rgba(0,0,0,0.5);
+      display: none; backdrop-filter: blur(4px);
+    }
+    .overlay.show { display: block; }
+
+    /* Mobile */
+    @media (max-width: 600px) {
+      .track, .card { width: 260px; height: 400px; }
+      .card img { height: 310px; }
+      .brand { font-size: 1.6rem; }
+      .btn { padding: 8px 14px; font-size: 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">🔥 AERO</div>
+    <div class="controls">
+      <label class="btn">📷 Загрузить
+        <input type="file" id="fileInput" accept="image/*" multiple onchange="handleFiles(this.files)">
+      </label>
+      <button class="btn" onclick="toggleFav()">⭐ Избранное</button>
+      <button class="btn" onclick="toggleTheme()">☀️</button>
+    </div>
+  </div>
+
+  <div class="scene" id="scene">
+    <div class="track" id="track"></div>
+  </div>
+
+  <div class="empty" id="empty" style="display:none;">
+    <div>Нет фотографий</div>
+    <label>
+      <input type="file" accept="image/*" multiple onchange="handleFiles(this.files)">
+      <button class="upload-big">Загрузить фото</button>
+    </label>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="overlay" id="overlay" onclick="toggleFav()"></div>
+  <div class="drawer" id="drawer">
+    <h2>⭐ Избранное</h2>
+    <div id="favList"></div>
+  </div>
+
+<script>
+// ─── State ───
+let photos = JSON.parse(localStorage.getItem('aero_photos') || '[]');
+let likes = JSON.parse(localStorage.getItem('aero_likes') || '[]');
+let favorites = JSON.parse(localStorage.getItem('aero_favs') || '[]');
+let theme = localStorage.getItem('aero_theme') || 'dark';
+let current = 0;
+
+// Demo photos if empty
+if (photos.length === 0) {
+  photos = [
+    { id: 1, title: 'Tokyo Night', src: 'https://picsum.photos/seed/aero1/600/900' },
+    { id: 2, title: 'Paris Rain', src: 'https://picsum.photos/seed/aero2/600/900' },
+    { id: 3, title: 'NYC Light', src: 'https://picsum.photos/seed/aero3/600/900' },
+    { id: 4, title: 'Iceland Ice', src: 'https://picsum.photos/seed/aero4/600/900' },
+    { id: 5, title: 'Kyoto Sakura', src: 'https://picsum.photos/seed/aero5/600/900' },
+  ];
+  save();
+}
+
+if (theme === 'light') document.body.classList.add('light');
+
+function save() {
+  localStorage.setItem('aero_photos', JSON.stringify(photos));
+  localStorage.setItem('aero_likes', JSON.stringify(likes));
+  localStorage.setItem('aero_favs', JSON.stringify(favorites));
+}
+
+// ─── Upload ───
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      photos.push({ id: Date.now() + Math.random(), title: file.name.replace(/\.[^/.]+$/, ''), src: e.target.result });
+      save();
+      render();
+      showToast('📷 Фото добавлено');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ─── Cover Flow Render ───
+function render() {
+  const track = document.getElementById('track');
+  const empty = document.getElementById('empty');
+
+  if (photos.length === 0) {
+    track.style.display = 'none';
+    empty.style.display = 'flex';
+    return;
+  }
+  track.style.display = 'block';
+  empty.style.display = 'none';
+
+  track.innerHTML = photos.map((p, i) => {
+    const offset = i - current;
+    const isCenter = offset === 0;
+    // Angle: center = 0deg, side = 45deg
+    const angle = offset * -45;
+    const z = isCenter ? 100 : -300;
+    const x = offset * 340;
+    const scale = isCenter ? 1 : 0.8;
+    const opacity = Math.abs(offset) > 2 ? 0 : (isCenter ? 1 : 0.7);
+
+    return `
+      <div class="card" data-idx="${i}" style="
+        transform: translateX(${x}px) translateZ(${z}px) rotateY(${angle}deg) scale(${scale});
+        opacity: ${opacity};
+        z-index: ${100 - Math.abs(offset)};
+      ">
+        <img src="${p.src}" alt="${p.title}" draggable="false">
+        <div class="card-info">
+          <div class="card-title">${p.title}</div>
+          <div class="card-actions">
+            <button class="${likes.includes(p.id)?'liked':''}" onclick="event.stopPropagation();toggleLike(${p.id})">${likes.includes(p.id)?'❤️':'🤍'}</button>
+            <button onclick="event.stopPropagation();toggleFav(${p.id})">${favorites.includes(p.id)?'⭐':'☆'}</button>
+            <button onclick="event.stopPropagation();share(${p.id})">🔗</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  updateFavDrawer();
+  updateHash();
+}
+
+// ─── Drag / Swipe Physics ───
+let isDragging = false;
+let startX = 0;
+let currentX = 0;
+let velocity = 0;
+let lastX = 0;
+let animId = null;
+
+const scene = document.getElementById('scene');
+
+scene.addEventListener('mousedown', startDrag);
+scene.addEventListener('touchstart', e => startDrag(e.touches[0]));
+
+function startDrag(e) {
+  isDragging = true;
+  startX = e.clientX;
+  lastX = startX;
+  velocity = 0;
+  cancelAnimationFrame(animId);
+}
+
+window.addEventListener('mousemove', moveDrag);
+window.addEventListener('touchmove', e => { if(isDragging) moveDrag(e.touches[0]); });
+
+function moveDrag(e) {
+  if (!isDragging) return;
+  const dx = e.clientX - lastX;
+  velocity = dx;
+  lastX = e.clientX;
+  // Move track
+  const move = (e.clientX - startX) * 0.3;
+  document.getElementById('track').style.transform = `translateX(${move}px)`;
+}
+
+window.addEventListener('mouseup', endDrag);
+window.addEventListener('touchend', endDrag);
+
+function endDrag() {
+  if (!isDragging) return;
+  isDragging = false;
+  const totalMove = lastX - startX;
+  document.getElementById('track').style.transform = '';
+
+  // Flick or drag threshold
+  if (Math.abs(totalMove) > 80 || Math.abs(velocity) > 5) {
+    if (totalMove < 0 || velocity < -2) {
+      current = Math.min(current + 1, photos.length - 1);
+    } else {
+      current = Math.max(current - 1, 0);
+    }
+  }
+  render();
+}
+
+// ─── Actions ───
+function toggleLike(id) {
+  if (likes.includes(id)) likes = likes.filter(x => x !== id);
+  else likes.push(id);
+  save();
+  render();
+  showToast(likes.includes(id) ? '❤️ Лайк!' : '💔 Лайк снят');
+}
+
+function toggleFav(id) {
+  if (typeof id === 'undefined') {
+    document.getElementById('drawer').classList.toggle('open');
+    document.getElementById('overlay').classList.toggle('show');
+    return;
+  }
+  if (favorites.includes(id)) favorites = favorites.filter(x => x !== id);
+  else favorites.push(id);
+  save();
+  render();
+  showToast(favorites.includes(id) ? '⭐ В избранном' : '☆ Убрано из избранного');
+}
+
+function updateFavDrawer() {
+  const list = document.getElementById('favList');
+  const favs = photos.filter(p => favorites.includes(p.id));
+  if (favs.length === 0) {
+    list.innerHTML = '<div style="color:var(--text2);text-align:center;padding:40px;">Нет избранных</div>';
+  } else {
+    list.innerHTML = favs.map(p => `
+      <div class="drawer-item" onclick="goTo(${photos.indexOf(p)})">
+        <img src="${p.src}">
+        <span>${p.title}</span>
+      </div>
+    `).join('');
+  }
+}
+
+function goTo(idx) {
+  current = idx;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+  render();
+}
+
+function share(id) {
+  const url = location.origin + location.pathname + '#photo-' + id;
+  navigator.clipboard?.writeText(url).then(() => showToast('🔗 Ссылка скопирована!'));
+  if (!navigator.clipboard) prompt('Скопируй:', url);
+}
+
+function toggleTheme() {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('aero_theme', theme);
+  document.body.classList.toggle('light', theme === 'light');
+}
+
+function updateHash() {
+  if (photos[current]) history.replaceState(null, null, '#photo-' + photos[current].id);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── Keyboard ───
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { current = Math.min(current + 1, photos.length - 1); render(); }
+  if (e.key === 'ArrowLeft') { current = Math.max(current - 1, 0); render(); }
+});
+
+// ─── Init ───
+render();
+</script>
+</body>
+</html>
